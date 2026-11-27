@@ -17,6 +17,7 @@ import { isCurrentWindow, WindowNodeOperations } from './nodes/window-node-opera
 import { registerContextMenu } from './plugins/context-menu';
 import { DND5_CONFIG } from './plugins/dnd';
 import { EDIT_OPTIONS } from './plugins/edit';
+import { MultiSelect } from './plugins/multi-select';
 import { clearHighLightFields, FILTER_OPTIONS } from './plugins/filter';
 import TreeNodeTpl, { TPL_CONSTANTS } from './templates/tree-node-tpl';
 
@@ -107,7 +108,10 @@ export class FancyTabMasterTree {
                 $title.html(html);
             },
             // renderTitle,
+            // selectMode 2: independent multi-select, driven by Ctrl/Shift+click (no checkboxes)
+            selectMode: 2,
             click: config.enableEdit ? FancyTabMasterTree.onClick : undefined,
+            modifyChild: config.enableEdit ? () => MultiSelect.notify() : undefined,
             dblclick: config.enableOperateBrowser
                 ? (event, data) => {
                       log.debug('dbClick:', event.target);
@@ -128,6 +132,9 @@ export class FancyTabMasterTree {
             registerContextMenu();
         }
         this.tree = $.ui.fancytree.getTree('#tree');
+        if (config.enableEdit) {
+            MultiSelect.bind(this.tree);
+        }
         this.enablePersist = config.enablePersist!;
         if (this.enablePersist) {
             this.db = new TabMasterDB();
@@ -159,8 +166,13 @@ export class FancyTabMasterTree {
         const extPages: FancytreeNode[] = [];
         this.tree.visit((node) => {
             clearHighLightFields(node);
+            MultiSelect.resetFlags(node);
             if (node.data.nodeType === 'tab' || node.data.nodeType === 'window') {
                 TabNodeOperations.updatePartial(node, { closed: true });
+                if (node.data.nodeType === 'window' && typeof node.data.closedAt !== 'number') {
+                    // windows that were open at last shutdown: start their "closed" clock now
+                    node.data.closedAt = Date.now();
+                }
                 if (!node.data.url) {
                     node.data.url = node.data.pendingUrl;
                 }
@@ -356,16 +368,30 @@ function renderTitle(
 
 FancyTabMasterTree.onClick = (event: JQueryEventObject, data: Fancytree.EventData): boolean => {
     const target = $(event.originalEvent.target as Element);
-    if (!target.attr(TYPE_ATTR)) return true;
+    const selectionResult = MultiSelect.handleClick(event, data);
+    if (selectionResult === false) return false;
+    if (!target.attr(TYPE_ATTR)) {
+        // plain click on a row: start over with a single node
+        MultiSelect.clear(true);
+        return true;
+    }
 
     switch (target.attr(TYPE_ATTR)) {
         case NODE_CLOSE:
             log.debug('[tree]: close button clicked');
-            FancyTabMasterTree.closeNodes(data.node);
+            if (MultiSelect.isBulkTarget(data.node)) {
+                MultiSelect.close();
+            } else {
+                FancyTabMasterTree.closeNodes(data.node);
+            }
             break;
         case NODE_REMOVE:
             log.debug('[tree]: remove button clicked');
-            FancyTabMasterTree.removeNodes(data.node);
+            if (MultiSelect.isBulkTarget(data.node)) {
+                MultiSelect.remove();
+            } else {
+                FancyTabMasterTree.removeNodes(data.node);
+            }
             // prevent default to prevent scroll up
             event.preventDefault();
             break;

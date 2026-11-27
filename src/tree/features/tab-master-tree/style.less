@@ -29,6 +29,10 @@ body {
             background-color: var(--scrollbar-bgc);
             border: 1px solid var(--scrollbar-border);
             border-radius: 50px;
+
+            &:hover {
+                background-color: var(--scrollbar-hover-bgc, var(--scrollbar-bgc));
+            }
         }
 
         ::-webkit-scrollbar-corner {
@@ -132,6 +136,14 @@ body {
 
             &.tab-active {
                 .tab-active-style();
+            }
+
+            // multi-select (Ctrl/Shift+click), see plugins/multi-select.ts
+            &.fancytree-selected span.fancytree-title {
+                font-style: normal;
+                background-color: color-mix(in srgb, var(--primary-color) 24%, transparent) !important;
+                border-radius: 3px;
+                box-shadow: inset 3px 0 0 var(--primary-color);
             }
 
             &.fancytree-focused span.fancytree-title {

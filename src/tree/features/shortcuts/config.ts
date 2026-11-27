@@ -7,6 +7,7 @@ import { getShortcutSettingUrl } from '../../../config/browser-adapter-config';
 import { commandKeyMap } from '../../../manifest';
 import { getOS } from '../../../utils';
 import { FancyTabMasterTree } from '../tab-master-tree/fancy-tab-master-tree';
+import { MultiSelect } from '../tab-master-tree/plugins/multi-select';
 
 const DEFAULT_MESSAGE_DURATION = 0.5;
 export type ShortcutTypes = 'Basic Operation' | 'Navigation' | 'Tag';
@@ -129,7 +130,7 @@ export const ShortcutMap: IShortcutMap = {
     },
     edit: {
         name: browser.i18n.getMessage('ctxMenuEdit'),
-        key: ['shift+click', 'space'],
+        key: ['F2', 'space'],
         type: 'Basic Operation',
         index: 2,
         callback: (_e, tmTree) => {
@@ -145,6 +146,11 @@ export const ShortcutMap: IShortcutMap = {
         index: 3,
         callback: (e, tmTree) => {
             const activeNode = tmTree.tree.getActiveNode();
+            if (MultiSelect.count() > 1) {
+                e.preventDefault();
+                MultiSelect.close();
+                return;
+            }
             if (!activeNode) return;
             e.preventDefault();
             FancyTabMasterTree.closeNodes(activeNode);
@@ -157,6 +163,11 @@ export const ShortcutMap: IShortcutMap = {
         index: 4,
         callback: (e, tmTree) => {
             const activeNode = tmTree.tree.getActiveNode();
+            if (MultiSelect.count() > 1) {
+                e.preventDefault();
+                MultiSelect.remove();
+                return;
+            }
             if (!activeNode) return;
             e.preventDefault();
             const nextActiveNode = getPrevOrNextNode(activeNode);
@@ -170,12 +181,50 @@ export const ShortcutMap: IShortcutMap = {
         type: 'Basic Operation',
         index: 5,
         callback: (e, tmTree) => {
+            if (MultiSelect.count() > 1) {
+                e.preventDefault();
+                MultiSelect.copyLinks('url');
+                return;
+            }
             const activeNode = tmTree.tree.getActiveNode();
             if (!activeNode) return;
             e.preventDefault();
             navigator.clipboard.writeText(activeNode.data.url || '').then(() => {
                 message.success('Copy url successfully', DEFAULT_MESSAGE_DURATION);
             });
+        },
+    },
+    clearSelection: {
+        name: browser.i18n.getMessage('multiSelectClear'),
+        key: ['esc'],
+        type: 'Basic Operation',
+        index: 6,
+        callback: () => {
+            MultiSelect.clear();
+        },
+    },
+    toggleSelect: {
+        name: browser.i18n.getMessage('multiSelectToggle'),
+        key: [getOS() === 'MacOS' ? 'command+click' : 'ctrl+click'],
+        type: 'Basic Operation',
+        index: 7,
+    },
+    rangeSelect: {
+        name: browser.i18n.getMessage('multiSelectRange'),
+        key: ['shift+click'],
+        type: 'Basic Operation',
+        index: 8,
+    },
+    moveSelectedToNewWindow: {
+        name: browser.i18n.getMessage('multiSelectMoveToNewWindow'),
+        key: ['shift+alt+n'],
+        type: 'Basic Operation',
+        index: 9,
+        callback: (e, tmTree) => {
+            e.preventDefault();
+            const selected = MultiSelect.getSelected();
+            const activeNode = tmTree.tree.getActiveNode();
+            MultiSelect.moveToNewWindow(selected.length > 0 ? selected : activeNode ? [activeNode] : []);
         },
     },
     insertTagAsAfter: {

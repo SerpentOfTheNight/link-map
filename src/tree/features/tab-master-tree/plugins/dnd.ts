@@ -1,9 +1,12 @@
 import log from 'loglevel';
 import browser from 'webextension-polyfill';
 
+import { resolveDragPayload } from '../../../../import/dnd-payload';
+
 import { FancyTabMasterTree } from '../fancy-tab-master-tree';
 import { TabNodeOperations } from '../nodes/tab-node-operations';
 import { WindowNodeOperations } from '../nodes/window-node-operations';
+import { MultiSelect } from './multi-select';
 
 type FancytreeNode = Fancytree.FancytreeNode;
 
@@ -40,14 +43,20 @@ export const DND5_CONFIG: Fancytree.Extensions.DragAndDrop5 = {
     effectAllowed: 'all',
     dropEffectDefault: 'move', // "auto",
     scroll: true,
-    multiSource: false,
+    // Dragging a selected node drags the whole selection (see multi-select.ts)
+    multiSource: true,
 
     dragStart(_node: Fancytree.FancytreeNode, _data: DND5Data) {
         $('#fancytree-drop-marker').addClass('iconfont icon-arrow-right-');
         return true;
     },
     dragDrag(_node: Fancytree.FancytreeNode, _data: DND5Data) {},
-    dragEnter(_node: Fancytree.FancytreeNode, _data: DND5Data) {
+    dragEnter(node: Fancytree.FancytreeNode, data: DND5Data) {
+        // With several dragged nodes, refuse dropping onto (or inside) any of them
+        const list = data.otherNodeList;
+        if (list && list.length > 1 && data.otherNode?.tree === node.tree) {
+            if (list.some((src) => src === node || node.isDescendantOf(src))) return false;
+        }
         return true;
     },
     dragOver(_node: Fancytree.FancytreeNode, data: DND5Data) {
@@ -69,7 +78,12 @@ export const DND5_CONFIG: Fancytree.Extensions.DragAndDrop5 = {
         if (data.otherNode && sameTree) {
             // Drop another Fancytree node from same frame (maybe a different tree however)
             if (mode === 'move') {
-                tabMoveOnDrop(data.otherNode, targetNode, data.hitMode);
+                const list = data.otherNodeList;
+                if (list && list.length > 1) {
+                    MultiSelect.dropMany(list, targetNode, data.hitMode);
+                } else {
+                    tabMoveOnDrop(data.otherNode, targetNode, data.hitMode);
+                }
             } else {
                 throw new Error('Not implemented other dropEffect');
             }
@@ -79,7 +93,11 @@ export const DND5_CONFIG: Fancytree.Extensions.DragAndDrop5 = {
             // 若node是从其他frame或window拖拽进来的
             // Drop Fancytree node from different frame or window, so we only have
             // JSON representation available
-            const nodeData = JSON.parse(transferData);
+            const nodeData = resolveDragPayload(JSON.parse(transferData));
+            if (!nodeData) {
+                log.error('Dropped import payload is missing; drag it again from the import page');
+                return;
+            }
             targetNode.addNode(nodeData, data.hitMode);
             // console.log(JSON.parse(transferData));
             // targetNode.addChildren(data.otherNodeData, data.hitMode);

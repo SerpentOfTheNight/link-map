@@ -4,6 +4,9 @@ import { HashRouter } from 'react-router-dom';
 
 import { setLogLevel } from '../config/log-config';
 import App from './features/App';
+import { installGlobalErrorFilters } from './global-error-filters';
+
+installGlobalErrorFilters();
 
 const container = document.querySelector('#root');
 const root = createRoot(container!);

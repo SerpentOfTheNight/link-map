@@ -16,6 +16,8 @@ export interface Setting {
     display: 'popup' | 'tab' | 'embedded-sidebar';
     autoScrollToActiveTab: boolean;
     createNewTabByLevel: boolean;
+    /** Clear Old Tabs: remove unnamed closed windows older than this many days */
+    clearOldDays: number;
 }
 
 export const DEFAULT_SETTING: Setting = {
@@ -24,6 +26,7 @@ export const DEFAULT_SETTING: Setting = {
     display: 'popup',
     autoScrollToActiveTab: false,
     createNewTabByLevel: false,
+    clearOldDays: 7,
 };
 
 export class TabMasterDB extends Dexie {

@@ -1,7 +1,8 @@
 type FancytreeNode = Fancytree.FancytreeNode;
 
 export const EDIT_OPTIONS: Fancytree.EditOptions = {
-    triggerStart: ['shift+click'],
+    // Shift+click is used for range selection now (see multi-select.ts); F2 / Space rename
+    triggerStart: ['f2'],
     allowEmpty: true,
     inputCss: { minWidth: '100px' },
     beforeEdit(_event, data) {

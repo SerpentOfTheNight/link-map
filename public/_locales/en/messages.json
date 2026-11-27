@@ -8,6 +8,12 @@
     "settings": {
         "message": "Settings"
     },
+    "settingsClearOldUnnamed": {
+        "message": "Clear Old Tabs"
+    },
+    "clearOldUnnamedData": {
+        "message": "Clear old unnamed windows"
+    },
     "settingsImportExport": {
         "message": "Import/Export"
     },
@@ -19,6 +25,12 @@
     },
     "importTabOutlinerData": {
         "message": "Import TabOutliner Data"
+    },
+    "importTaboxData": {
+        "message": "Import Tabox Collections"
+    },
+    "invalidTaboxData": {
+        "message": "Not a Tabox export file. In Tabox, use Settings > Export all collections & folders."
     },
     "feedback": {
         "message": "Feedback"
@@ -51,7 +63,7 @@
         "message": "Create as Parent"
     },
     "ctxMenuNotesCreateAsFirstSubNode": {
-        "message": "Create as Fist Child"
+        "message": "Create as First Child"
     },
     "ctxMenuNotesCreateAsLastSubNode": {
         "message": "Create as Last Child"
@@ -78,7 +90,7 @@
         "message": "Now we have prepare some tips to help you get in to this place."
     },
     "welcomeIntro4": {
-        "message": "You could just close this popup and follow the nodes named \"\uD83D\uDE80 Tips\" to move on."
+        "message": "You could just close this popup and follow the nodes named \"🚀 Tips\" to move on."
     },
     "tipsTitle": {
         "message": "Tips"
@@ -262,5 +274,110 @@
     },
     "closeSubtree": {
         "message": "Close Subtree"
+    },
+    "clearOldDays": {
+        "message": "Older than (days)"
+    },
+    "clearOldNothing": {
+        "message": "Nothing to clear. Unnamed closed windows with no known date will be cleared after the set number of days."
+    },
+    "clearOldConfirm": {
+        "message": "Remove $OLD$ closed \"Window\" entries unused for over $DAYS$ days, and $DUP$ closed duplicates of other windows? Renamed or saved windows, and windows containing renamed or saved tabs or notes, are kept.",
+        "placeholders": {
+            "old": {
+                "content": "$1"
+            },
+            "days": {
+                "content": "$2"
+            },
+            "dup": {
+                "content": "$3"
+            }
+        }
+    },
+    "clearOldOk": {
+        "message": "Remove"
+    },
+    "clearOldDone": {
+        "message": "Removed $COUNT$ windows",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "multiSelectCount": {
+        "message": "$COUNT$ selected",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "multiSelectNewWindow": {
+        "message": "New window"
+    },
+    "multiSelectMoveToNewWindow": {
+        "message": "Move to new window"
+    },
+    "multiSelectCloseTip": {
+        "message": "Close the selected tabs and windows (they stay in the tree)"
+    },
+    "multiSelectDeleteTip": {
+        "message": "Remove the selected items from the tree (open tabs are closed)"
+    },
+    "multiSelectCopyLinks": {
+        "message": "Copy links"
+    },
+    "multiSelectCopyLinksTip": {
+        "message": "Copy the URLs of the selected tabs, one per line"
+    },
+    "multiSelectClear": {
+        "message": "Clear selection"
+    },
+    "multiSelectToggle": {
+        "message": "Add/remove item from selection"
+    },
+    "multiSelectRange": {
+        "message": "Select a range of items"
+    },
+    "multiSelectAppliesTo": {
+        "message": "Applies to all selected"
+    },
+    "multiSelectDeleteConfirm": {
+        "message": "Delete $COUNT$ selected items?",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "multiSelectDeleteConfirmDetail": {
+        "message": "They will be removed from Link Map. Any still open in Chrome will be closed."
+    },
+    "multiSelectNoLinks": {
+        "message": "No links in the selection"
+    },
+    "multiSelectNoTabs": {
+        "message": "No tabs in the selection to move"
+    },
+    "multiSelectCopied": {
+        "message": "Copied $COUNT$ links",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "multiSelectMoved": {
+        "message": "Moved $COUNT$ tabs to a new window",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "multiSelectMoveFailed": {
+        "message": "Could not move the tabs to a new window"
     }
 }

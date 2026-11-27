@@ -1,0 +1,28 @@
+.selection-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    padding: 3px 8px;
+    border-bottom: 1px solid var(--header-border-bottom-color);
+    background-color: color-mix(in srgb, var(--primary-color) 14%, var(--main-bg-color));
+
+    .selection-bar-count {
+        margin-right: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--title-tab-active-color);
+        white-space: nowrap;
+    }
+
+    .selection-bar-btn {
+        height: 22px;
+        padding: 0 6px;
+        font-size: 12px;
+        color: var(--btn-font-color);
+
+        &.ant-btn-dangerous {
+            color: #e5484d;
+        }
+    }
+}

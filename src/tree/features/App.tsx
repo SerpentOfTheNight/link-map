@@ -9,6 +9,7 @@ import { SettingContext } from '../context';
 import Feedback from './feedback/Feedback';
 import Help from './help/Help';
 import OperationBar from './operation-bar/OperationBar';
+import SelectionBar from './operation-bar/SelectionBar';
 import { Search } from './search/Search';
 import Settings from './settings/Settings';
 import store from './store';
@@ -91,6 +92,7 @@ const App: React.FC = () => {
                     <Settings />
                 </div>
                 <OperationBar />
+                <SelectionBar />
                 <TabMasterTree onInit={showNewThings} />
                 <div id="footer">
                     <span className={'footer-item'}>

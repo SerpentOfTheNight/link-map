@@ -1,4 +1,5 @@
 import type { DND5Data } from '../tree/features/tab-master-tree/plugins/dnd';
+import { stashDragPayload } from './dnd-payload';
 
 /** Drag&Drop HTML5 Config */
 export const IMPORT_TREE_DND5_CONFIG: Fancytree.Extensions.DragAndDrop5 = {
@@ -10,6 +11,8 @@ export const IMPORT_TREE_DND5_CONFIG: Fancytree.Extensions.DragAndDrop5 = {
     dropEffectDefault: 'move', // "auto",
     scroll: true,
     multiSource: false,
+    // Keep the cross-window drag payload small, see dnd-payload.ts
+    sourceCopyHook: stashDragPayload as any,
 
     dragStart(_node: Fancytree.FancytreeNode, _data: DND5Data) {
         return true;

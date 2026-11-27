@@ -20,6 +20,12 @@
     "importTabOutlinerData": {
         "message": "导入TabOutliner数据"
     },
+    "importTaboxData": {
+        "message": "导入Tabox集合"
+    },
+    "invalidTaboxData": {
+        "message": "不是有效的Tabox导出文件。请在Tabox中使用“导出所有集合和文件夹”。"
+    },
     "feedback": {
         "message": "反馈"
     },
@@ -78,7 +84,7 @@
         "message": "现在我们准备了一些小技巧来帮助你快速上手。"
     },
     "welcomeIntro4": {
-        "message": "你可以关闭这个弹窗，跟随'\uD83D\uDE80 小技巧'节点的指引来试一试。"
+        "message": "你可以关闭这个弹窗，跟随'🚀 小技巧'节点的指引来试一试。"
     },
     "tipsTitle": {
         "message": "小技巧"
@@ -262,5 +268,116 @@
     },
     "closeSubtree": {
         "message": "关闭子树"
+    },
+    "settingsClearOldUnnamed": {
+        "message": "清理旧标签"
+    },
+    "clearOldUnnamedData": {
+        "message": "清理旧的未命名窗口"
+    },
+    "clearOldDays": {
+        "message": "超过天数"
+    },
+    "clearOldNothing": {
+        "message": "没有可清理的内容。未知日期的未命名已关闭窗口将在设定天数后清理。"
+    },
+    "clearOldConfirm": {
+        "message": "删除 $OLD$ 个超过 $DAYS$ 天未使用的已关闭“Window”窗口，以及 $DUP$ 个与其他窗口重复的已关闭窗口？已命名或已保存的窗口，以及包含已命名/已保存标签或笔记的窗口会保留。",
+        "placeholders": {
+            "old": {
+                "content": "$1"
+            },
+            "days": {
+                "content": "$2"
+            },
+            "dup": {
+                "content": "$3"
+            }
+        }
+    },
+    "clearOldOk": {
+        "message": "删除"
+    },
+    "clearOldDone": {
+        "message": "已删除 $COUNT$ 个窗口",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "multiSelectCount": {
+        "message": "已选择 $COUNT$ 项",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "multiSelectNewWindow": {
+        "message": "新窗口"
+    },
+    "multiSelectMoveToNewWindow": {
+        "message": "移动到新窗口"
+    },
+    "multiSelectCloseTip": {
+        "message": "关闭所选标签页和窗口（保留在树中）"
+    },
+    "multiSelectDeleteTip": {
+        "message": "从树中删除所选项（已打开的标签页会被关闭）"
+    },
+    "multiSelectCopyLinks": {
+        "message": "复制链接"
+    },
+    "multiSelectCopyLinksTip": {
+        "message": "复制所选标签页的链接，每行一个"
+    },
+    "multiSelectClear": {
+        "message": "取消选择"
+    },
+    "multiSelectToggle": {
+        "message": "添加/移除选择"
+    },
+    "multiSelectRange": {
+        "message": "范围选择"
+    },
+    "multiSelectAppliesTo": {
+        "message": "作用于所有已选项"
+    },
+    "multiSelectDeleteConfirm": {
+        "message": "删除 $COUNT$ 个已选项？",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "multiSelectDeleteConfirmDetail": {
+        "message": "它们将从 Link Map 中移除，仍在 Chrome 中打开的将被关闭。"
+    },
+    "multiSelectNoLinks": {
+        "message": "所选项中没有链接"
+    },
+    "multiSelectNoTabs": {
+        "message": "所选项中没有可移动的标签页"
+    },
+    "multiSelectCopied": {
+        "message": "已复制 $COUNT$ 个链接",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "multiSelectMoved": {
+        "message": "已将 $COUNT$ 个标签页移动到新窗口",
+        "placeholders": {
+            "count": {
+                "content": "$1"
+            }
+        }
+    },
+    "multiSelectMoveFailed": {
+        "message": "无法移动到新窗口"
     }
 }

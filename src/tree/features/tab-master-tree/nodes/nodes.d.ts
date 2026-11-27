@@ -6,6 +6,8 @@ export interface TreeData {
     alias?: string;
     nodeType: NodeType;
     save?: boolean;
+    /** ms timestamp of when the node was last marked closed (used by Clear Old Tabs) */
+    closedAt?: number;
 }
 
 export type NodeData = TabData | WindowData;

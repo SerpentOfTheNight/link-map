@@ -13,6 +13,8 @@ import { generateKeyByTime } from '../utils';
 import { IMPORT_TREE_DND5_CONFIG } from './import-dnd';
 import type { TabOutliner } from './parse-tab-outliner';
 import { parseTabOutlinerData } from './parse-tab-outliner';
+import type { Tabox } from './parse-tabox';
+import { parseTaboxData } from './parse-tabox';
 
 import '../styles/app.less';
 import './import.less';
@@ -27,7 +29,12 @@ export interface TabOutlinerImportData {
     type: 'tabOutliner';
 }
 
-export type LocalStorageImportData = LinkMapImportData | TabOutlinerImportData;
+export interface TaboxImportData {
+    data: Tabox.ExportData;
+    type: 'tabox';
+}
+
+export type LocalStorageImportData = LinkMapImportData | TabOutlinerImportData | TaboxImportData;
 
 const resetProps = (data: ExportJsonData) => {
     NodeUtils.traverse(data.rawData, (node) => {
@@ -81,6 +88,10 @@ const App = () => {
             } else if (type === 'tabOutliner') {
                 const treeNodeDataArr = parseTabOutlinerData(data as TabOutliner.ExportData);
                 const result = { rawData: treeNodeDataArr };
+                resetProps(result);
+                setImportData(result);
+            } else if (type === 'tabox') {
+                const result = { rawData: parseTaboxData(data as Tabox.ExportData) };
                 resetProps(result);
                 setImportData(result);
             }

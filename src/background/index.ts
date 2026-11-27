@@ -210,6 +210,10 @@ try {
         createImportPage({ data: data.data, type: 'tabOutliner' });
     });
 
+    onMessage('import-tabox-data', async (data) => {
+        createImportPage({ data: data.data, type: 'tabox' });
+    });
+
     browser.commands.onCommand.addListener(async (command) => {
         if (command === 'openLinkMap') {
             await focusOrCreateExtWindow();

@@ -1,14 +1,20 @@
 import { sendMessage } from '@garinz/webext-bridge';
-import { Button, message, Modal, Select, Upload } from 'antd';
+import { Button, InputNumber, message, Modal, Select, Upload } from 'antd';
 import type { RcFile } from 'antd/es/upload/interface';
 import log from 'loglevel';
 import { useContext, useState } from 'react';
 import browser from 'webextension-polyfill';
 
 import type { ThemeType } from '../../../storage/idb';
+import { DEFAULT_SETTING } from '../../../storage/idb';
+import { isTaboxExport } from '../../../import/parse-tabox';
 import { downloadJsonWithExtensionAPI, getFormattedData } from '../../../utils';
 import { SettingContext } from '../../context';
 import Feedback from '../feedback/Feedback';
+import {
+    findClearableWindows,
+    removeWindows,
+} from '../tab-master-tree/nodes/clear-old-windows';
 import store from '../store';
 import type { TreeData, TreeNode } from '../tab-master-tree/nodes/nodes';
 
@@ -71,6 +77,57 @@ const Settings = () => {
         return '';
     };
 
+    const handleTaboxImport = async (file: RcFile) => {
+        let jsonData: unknown;
+        try {
+            jsonData = JSON.parse(await file.text());
+        } catch {
+            message.error(browser.i18n.getMessage('invalidTaboxData'));
+            return '';
+        }
+        if (!isTaboxExport(jsonData)) {
+            message.error(browser.i18n.getMessage('invalidTaboxData'));
+            return '';
+        }
+        await sendMessage('import-tabox-data', jsonData);
+        hideModal();
+        return '';
+    };
+
+    const clearOldDays = setting.clearOldDays ?? DEFAULT_SETTING.clearOldDays;
+
+    const handleClearOldDaysChange = async (value: number | null) => {
+        if (!value || value < 1) return;
+        const days = Math.floor(value);
+        await store.db.updateSettingPartial({ clearOldDays: days });
+        setSetting({ ...setting, clearOldDays: days });
+    };
+
+    const handleClearOld = () => {
+        const tree = store.tree;
+        if (!tree) return;
+        const { old, duplicates } = findClearableWindows(tree, clearOldDays);
+        const total = old.length + duplicates.length;
+        if (total === 0) {
+            message.info(browser.i18n.getMessage('clearOldNothing'));
+            return;
+        }
+        Modal.confirm({
+            title: browser.i18n.getMessage('settingsClearOldUnnamed'),
+            content: browser.i18n.getMessage('clearOldConfirm', [
+                String(old.length),
+                String(clearOldDays),
+                String(duplicates.length),
+            ]),
+            okText: browser.i18n.getMessage('clearOldOk'),
+            okButtonProps: { danger: true },
+            onOk: () => {
+                removeWindows([...old, ...duplicates]);
+                message.success(browser.i18n.getMessage('clearOldDone', [String(total)]));
+            },
+        });
+    };
+
     const handleThemeChange = async (value: ThemeType) => {
         await store.db.updateSettingPartial({ theme: value });
         setSetting({ ...setting, theme: value });
@@ -118,6 +175,30 @@ const Settings = () => {
                 </div>
                 <div className={'setting-section'}>
                     <div className="setting-head divider">
+                        {browser.i18n.getMessage('settingsClearOldUnnamed')}
+                    </div>
+                    <div className="settings-item">
+                        <span className="settings-item-desc">
+                            {browser.i18n.getMessage('clearOldDays')}:
+                        </span>
+                        <InputNumber
+                            min={1}
+                            max={3650}
+                            precision={0}
+                            size={'small'}
+                            style={{ width: 80 }}
+                            value={clearOldDays}
+                            onChange={handleClearOldDaysChange}
+                        />
+                    </div>
+                    <div className="settings-item">
+                        <Button className="setting-item-btn" danger onClick={handleClearOld}>
+                            {browser.i18n.getMessage('clearOldUnnamedData')}
+                        </Button>
+                    </div>
+                </div>
+                <div className={'setting-section'}>
+                    <div className="setting-head divider">
                         {browser.i18n.getMessage('settingsImportExport')}
                     </div>
                     <div className="settings-item">
@@ -146,6 +227,18 @@ const Settings = () => {
                         >
                             <Button className="setting-item-btn">
                                 {browser.i18n.getMessage('importTabOutlinerData')}
+                            </Button>
+                        </Upload>
+                    </div>
+                    <div className="settings-item">
+                        <Upload
+                            name={'file'}
+                            action={handleTaboxImport}
+                            fileList={[]}
+                            accept={'.txt, .json'}
+                        >
+                            <Button className="setting-item-btn">
+                                {browser.i18n.getMessage('importTaboxData')}
                             </Button>
                         </Upload>
                     </div>

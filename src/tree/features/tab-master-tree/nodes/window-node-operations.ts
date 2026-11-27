@@ -77,6 +77,11 @@ export const WindowNodeOperations = {
             windowNode.data.windowId = id;
         }
         if (closed !== undefined) {
+            if (closed && typeof windowNode.data.closedAt !== 'number') {
+                windowNode.data.closedAt = Date.now();
+            } else if (!closed) {
+                delete windowNode.data.closedAt;
+            }
             closed ? windowNode.addClass('closed') : windowNode.removeClass('closed');
             windowNode.renderTitle();
         }
@@ -96,6 +101,7 @@ export const WindowNodeOperations = {
     closeItem(targetNode: FancytreeNode): FancytreeNode | null {
         if (targetNode.data.closed) return null;
         targetNode.data.closed = true;
+        if (typeof targetNode.data.closedAt !== 'number') targetNode.data.closedAt = Date.now();
         targetNode.renderTitle();
         return targetNode;
     },
