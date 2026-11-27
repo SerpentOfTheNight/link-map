@@ -24,6 +24,17 @@ try {
         await browser.action.setBadgeText({ text: allTabs.length.toString() });
     }
 
+    // Closing or restoring a big window fires one event per tab; count all tabs once afterwards
+    // instead of querying every tab for each of them.
+    let badgeTimer: ReturnType<typeof setTimeout> | undefined;
+    function scheduleSyncTabsCountInBadge() {
+        if (badgeTimer) clearTimeout(badgeTimer);
+        badgeTimer = setTimeout(() => {
+            badgeTimer = undefined;
+            syncTabsCountInBadge().catch((error) => log.error(error));
+        }, 250);
+    }
+
     // ext安装后的状态
     browser.runtime.onInstalled.addListener(async (details) => {
         log.debug('Extension installed', details.reason);
@@ -101,7 +112,7 @@ try {
 
     // #### 浏览器Fire的事件
     browser.tabs.onCreated.addListener(async (tab) => {
-        syncTabsCountInBadge();
+        scheduleSyncTabsCountInBadge();
         // 1. 如果创建的是contentScript则忽略
         log.debug('[bg]: tab created!', tab);
         if (isContentScriptPage(tab.url) || isContentScriptPage(tab.pendingUrl)) return;
@@ -111,7 +122,7 @@ try {
     });
 
     browser.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
-        syncTabsCountInBadge();
+        scheduleSyncTabsCountInBadge();
         // optimize 1. 如果删除的是自己怎么办？
         log.debug('[bg]: tab removed!');
         // 如果删除的是extPage，记录window的width/height/left/top到localStorage

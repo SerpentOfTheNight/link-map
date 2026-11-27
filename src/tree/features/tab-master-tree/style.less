@@ -100,6 +100,16 @@ body {
                 background: 0;
             }
 
+            // Big trees: let Chrome skip layout/paint of top-level windows that are off screen.
+            // Without this every change re-lays out every row (about 0.5s per new tab with 12k
+            // rows). max-content keeps long titles reachable with the horizontal scrollbar.
+            > li {
+                width: max-content;
+                min-width: 100%;
+                content-visibility: auto;
+                contain-intrinsic-size: auto 300px;
+            }
+
             ul {
                 padding-left: 20px;
             }

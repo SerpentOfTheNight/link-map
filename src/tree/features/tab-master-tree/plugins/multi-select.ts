@@ -29,6 +29,8 @@ const listeners = new Set<Listener>();
 
 const msg = (key: string, subs?: string | string[]) => browser.i18n.getMessage(key, subs) || key;
 
+let notifyScheduled = false;
+
 const isInTree = (node: FancytreeNode | null): boolean => {
     if (!node || !currentTree) return false;
     let p: FancytreeNode | null = node;
@@ -100,8 +102,17 @@ export const MultiSelect = {
     },
 
     notify(): void {
+        notifyScheduled = false;
+        if (listeners.size === 0) return;
         const n = MultiSelect.count();
         listeners.forEach((fn) => fn(n));
+    },
+
+    /** Coalesces many tree changes (e.g. removing 500 nodes) into one count after they finish. */
+    scheduleNotify(): void {
+        if (notifyScheduled) return;
+        notifyScheduled = true;
+        Promise.resolve().then(() => MultiSelect.notify());
     },
 
     getSelected(): FancytreeNode[] {

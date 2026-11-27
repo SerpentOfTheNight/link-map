@@ -2,6 +2,7 @@ import { clone } from 'lodash';
 import type { Windows } from 'webextension-polyfill';
 import browser from 'webextension-polyfill';
 
+import { KeyIndex, TreeDirty } from '../plugins/tree-perf';
 import type { TreeData, TreeNode } from './nodes';
 import type { TabData } from './tab-node-operations';
 import { TabNodeOperations } from './tab-node-operations';
@@ -72,8 +73,10 @@ export const WindowNodeOperations = {
     updatePartial(windowNode: FancytreeNode, updateProperties: Partial<WindowData>): void {
         const { id, closed, save } = updateProperties;
         windowNode.data = { ...windowNode.data, ...updateProperties };
+        TreeDirty.mark();
         if (id) {
             windowNode.key = `${id}`;
+            KeyIndex.note(windowNode);
             windowNode.data.windowId = id;
         }
         if (closed !== undefined) {
@@ -101,6 +104,7 @@ export const WindowNodeOperations = {
     closeItem(targetNode: FancytreeNode): FancytreeNode | null {
         if (targetNode.data.closed) return null;
         targetNode.data.closed = true;
+        TreeDirty.mark();
         if (typeof targetNode.data.closedAt !== 'number') targetNode.data.closedAt = Date.now();
         targetNode.renderTitle();
         return targetNode;

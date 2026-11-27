@@ -4,12 +4,14 @@ import type { Tabs } from 'webextension-polyfill';
 
 import { getNewTabUrl } from '../../../../config/browser-adapter-config';
 import { getFaviconUrl } from '../../../../utils';
+import { KeyIndex, TreeDirty } from '../plugins/tree-perf';
 import type { TreeData, TreeNode } from './nodes';
 import { NodeUtils } from './utils';
 import { WindowNodeOperations } from './window-node-operations';
 
 type FancytreeNode = Fancytree.FancytreeNode;
 const NEW_TAB_URL = getNewTabUrl();
+let lastAddScrollAt = 0;
 
 export interface TabData extends Tabs.Tab, TreeData {
     windowId: number;
@@ -77,6 +79,7 @@ export const TabNodeOperations = {
         newNode: TreeNode<TabData>,
         active: boolean,
         createNewTabByLevel = false,
+        quiet = false,
     ): FancytreeNode {
         const { windowId, index, openerTabId, pendingUrl, url } = newNode.data;
         const windowNode = tree.getNodeByKey(`${windowId}`);
@@ -104,7 +107,16 @@ export const TabNodeOperations = {
             this.updatePartial(createdNode, { active: true });
         }
         WindowNodeOperations.updateWindowStatus(windowNode);
-        createdNode.makeVisible();
+        if (quiet) {
+            // startup merge: expand to it but don't scroll the tree for every tab
+            createdNode.makeVisible({ scrollIntoView: false, noAnimation: true });
+        } else {
+            // A burst of new tabs (restoring a window) used to queue one animated scroll per tab,
+            // and each animation frame re-lays out the whole tree. Animate only the first.
+            const now = Date.now();
+            createdNode.makeVisible({ noAnimation: now - lastAddScrollAt < 500 });
+            lastAddScrollAt = now;
+        }
         return createdNode;
     },
     removeItem(toRemoveNode: FancytreeNode, force = false): boolean {
@@ -124,7 +136,11 @@ export const TabNodeOperations = {
     updatePartial(toUpdateNode: FancytreeNode, updateProps: Partial<TabData>) {
         const { title, favIconUrl, id, active, closed, save } = updateProps;
         toUpdateNode.data = { ...toUpdateNode.data, ...updateProps };
-        if (id) toUpdateNode.key = `${id}`;
+        TreeDirty.mark();
+        if (id) {
+            toUpdateNode.key = `${id}`;
+            KeyIndex.note(toUpdateNode);
+        }
         if (title) toUpdateNode.setTitle(escape(title));
         if (favIconUrl) toUpdateNode.icon = favIconUrl;
         if (closed !== undefined) {

@@ -10,9 +10,18 @@ import { clearHighLightFields } from '../tab-master-tree/plugins/filter';
 
 import './search.less';
 
-// const escapeRegex = (str: string) => {
-//     return `${str}`.replace(/([$()*+.?[\\\]^{|}-])/g, '\\$1');
-// };
+const escapeRegex = (str: string) => {
+    return `${str}`.replace(/([$()*+.?[\\\]^{|}-])/g, '\\$1');
+};
+
+/** The search box takes a regex as before; text that isn't a valid regex is matched literally. */
+const buildMatcher = (match: string): RegExp => {
+    try {
+        return new RegExp(match, 'i');
+    } catch {
+        return new RegExp(escapeRegex(match), 'i');
+    }
+};
 
 export const clearFilter = (tree?: Fancytree.Fancytree) => {
     const t = tree ?? store.tree!;
@@ -27,6 +36,8 @@ const onSearch = (val: string) => {
     if (match.trim() === '') {
         clearFilter();
     } else {
+        // built once per search instead of once per node
+        const re = buildMatcher(match);
         store.tree!.filterNodes((node) => {
             clearHighLightFields(node);
             if (!node.title && !node.data.alias) {
@@ -34,7 +45,6 @@ const onSearch = (val: string) => {
             }
             const title = node.title;
             const alias = node.data.alias;
-            const re = new RegExp(match, 'i');
             const titleMatches = title?.match(re);
             const aliasMatches = alias?.match(re);
             if (!titleMatches && !aliasMatches) {
@@ -55,6 +65,21 @@ const onSearch = (val: string) => {
     }
 };
 
+// Filtering re-renders the whole tree, so wait until typing pauses instead of every keystroke.
+const SEARCH_DELAY_MS = 200;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+const scheduleSearch = (val: string) => {
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+        searchTimer = undefined;
+        onSearch(val);
+    }, SEARCH_DELAY_MS);
+};
+const cancelSearch = () => {
+    if (searchTimer) clearTimeout(searchTimer);
+    searchTimer = undefined;
+};
+
 let inputRef: HTMLInputElement | null = null;
 Mousetrap.bind(ShortcutMap.search.key, (e) => {
     e.preventDefault();
@@ -66,6 +91,7 @@ export const Search = () => {
 
     const onKeyUp = (e: KeyboardEvent<HTMLInputElement>) => {
         if (e && e.keyCode === $.ui.keyCode.ESCAPE) {
+            cancelSearch();
             clearFilter();
             setValue('');
             inputRef!.blur();
@@ -74,7 +100,13 @@ export const Search = () => {
 
     const onChange = (e: ChangeEvent<HTMLInputElement>) => {
         setValue(e.target.value);
-        onSearch(e.target.value);
+        if (e.target.value.trim() === '') {
+            // clearing is cheap and should feel instant
+            cancelSearch();
+            onSearch(e.target.value);
+        } else {
+            scheduleSearch(e.target.value);
+        }
     };
 
     const focusClass = focus ? 'focus' : '';

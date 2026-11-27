@@ -18,7 +18,8 @@ import { registerContextMenu } from './plugins/context-menu';
 import { DND5_CONFIG } from './plugins/dnd';
 import { EDIT_OPTIONS } from './plugins/edit';
 import { MultiSelect } from './plugins/multi-select';
-import { clearHighLightFields, FILTER_OPTIONS } from './plugins/filter';
+import { FILTER_OPTIONS } from './plugins/filter';
+import { installDirtyHooks, KeyIndex, TreeDirty } from './plugins/tree-perf';
 import TreeNodeTpl, { TPL_CONSTANTS } from './templates/tree-node-tpl';
 
 import 'jquery.fancytree';
@@ -55,6 +56,7 @@ const DefaultConfig: FancyTabMasterTreeConfig = {
  */
 export class FancyTabMasterTree {
     tree: Fancytree.Fancytree;
+    keyIndex: KeyIndex;
     db?: TabMasterDB;
     enablePersist: boolean;
     settings?: Setting;
@@ -98,20 +100,24 @@ export class FancyTabMasterTree {
             extensions.push('edit');
         }
         this.settings = setting ?? DEFAULT_SETTING;
+        installDirtyHooks();
         $container.fancytree({
             active: true,
             extensions,
             source: [{ title: 'pending' }],
             enhanceTitle: (_eventData: JQueryEventObject, data: Fancytree.EventData) => {
                 const html = renderTitle(_eventData, data, config.enableEdit);
-                const $title = $(data.node.span).find('span.fancytree-title');
-                $title.html(html);
+                const title = data.node.span?.querySelector('span.fancytree-title');
+                if (title) title.innerHTML = html;
             },
             // renderTitle,
             // selectMode 2: independent multi-select, driven by Ctrl/Shift+click (no checkboxes)
             selectMode: 2,
             click: config.enableEdit ? FancyTabMasterTree.onClick : undefined,
-            modifyChild: config.enableEdit ? () => MultiSelect.notify() : undefined,
+            // batched: a bulk remove/move fires this once per node, and each count walks the tree
+            modifyChild: config.enableEdit ? () => MultiSelect.scheduleNotify() : undefined,
+            expand: () => TreeDirty.mark(),
+            collapse: () => TreeDirty.mark(),
             dblclick: config.enableOperateBrowser
                 ? (event, data) => {
                       log.debug('dbClick:', event.target);
@@ -132,6 +138,7 @@ export class FancyTabMasterTree {
             registerContextMenu();
         }
         this.tree = $.ui.fancytree.getTree('#tree');
+        this.keyIndex = new KeyIndex(this.tree);
         if (config.enableEdit) {
             MultiSelect.bind(this.tree);
         }
@@ -153,43 +160,110 @@ export class FancyTabMasterTree {
         }
     }
 
+    /**
+     * Save the snapshot only when the tree changed, never two saves at once, and space saves out a
+     * little when one save is slow (huge trees). It used to rewrite everything every second even
+     * when nothing changed, and slow saves could pile up on top of each other.
+     */
+    private startAutoPersist() {
+        let saving = false;
+        let lastSaveAt = 0;
+        let lastSaveCost = 0;
+        const FORCE_SAVE_MS = 60 * 1000;
+        const save = async () => {
+            saving = true;
+            TreeDirty.clear();
+            const start = performance.now();
+            try {
+                await this.persist();
+            } catch (error) {
+                TreeDirty.mark();
+                log.error('persist error: ', error);
+            } finally {
+                lastSaveCost = performance.now() - start;
+                lastSaveAt = Date.now();
+                saving = false;
+            }
+        };
+        const tick = () => {
+            if (saving) return;
+            const sinceLast = Date.now() - lastSaveAt;
+            // normally 1s like before; up to 3s when a single save is slow (huge tree)
+            const minGap = Math.min(Math.max(1000, lastSaveCost * 2), 3000);
+            if ((TreeDirty.isDirty() && sinceLast >= minGap) || sinceLast >= FORCE_SAVE_MS) {
+                save();
+            }
+        };
+        setInterval(tick, 500);
+        // anything the user does or any browser event may change node data
+        ['mouseup', 'keyup', 'drop', 'dragend', 'input'].forEach((type) =>
+            document.addEventListener(type, () => TreeDirty.mark(), true),
+        );
+        const flush = () => {
+            if (TreeDirty.isDirty() && !saving) save();
+        };
+        window.addEventListener('pagehide', flush);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') flush();
+        });
+    }
+
     public async loadSnapshot(toMergeNodesData: TreeNode<WindowData>[]): Promise<Boolean> {
         const snapshot = await this.db?.getSnapshot();
         if (!snapshot) {
             return false;
         }
         // 存在snapshot，先将snapshot加载到tree中
-        // TODO 这里可能需要数据检查
         dataCheckAndSupply(snapshot);
         log.debug(snapshot);
-        await this.tree.reload(snapshot);
-        const extPages: FancytreeNode[] = [];
-        this.tree.visit((node) => {
-            clearHighLightFields(node);
-            MultiSelect.resetFlags(node);
-            if (node.data.nodeType === 'tab' || node.data.nodeType === 'window') {
-                TabNodeOperations.updatePartial(node, { closed: true });
-                if (node.data.nodeType === 'window' && typeof node.data.closedAt !== 'number') {
-                    // windows that were open at last shutdown: start their "closed" clock now
-                    node.data.closedAt = Date.now();
+        // Prepare the saved data before rendering it once (this used to render every node a
+        // second time to mark it closed). Same result as before: every tab/window starts closed,
+        // highlight/selection flags are cleared and Link Map's own popup windows are dropped.
+        const now = Date.now();
+        let staleSeq = 0;
+        const staleKey = (key: string) => `closed-${now.toString(36)}-${staleSeq++}-${key}`;
+        const isChromeIdKey = (key?: string) => !!key && /^\d+$/.test(key);
+        const prepare = (list: Fancytree.NodeData[]): Fancytree.NodeData[] =>
+            list.filter((node) => {
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                const data = node.data as any;
+                (node as { selected?: boolean }).selected = false;
+                if (data) {
+                    data.aliasWithHighlight = null;
+                    data.titleWithHighlight = null;
                 }
-                if (!node.data.url) {
-                    node.data.url = node.data.pendingUrl;
+                if (data && (data.nodeType === 'tab' || data.nodeType === 'window')) {
+                    const wasClosed = data.closed === true;
+                    data.closed = true;
+                    addClosedClass(node);
+                    if (data.nodeType === 'window' && typeof data.closedAt !== 'number') {
+                        // windows that were open at last shutdown: start their "closed" clock now
+                        data.closedAt = now;
+                    }
+                    if (!data.url) {
+                        data.url = data.pendingUrl;
+                    }
+                    // Already closed when saved: its Chrome id is from an old session and must not
+                    // be matched to a live tab/window that happens to get the same id now.
+                    if (wasClosed && isChromeIdKey(node.key)) {
+                        node.key = staleKey(node.key!);
+                    }
                 }
-            }
-            if (
-                node.data.nodeType === 'window' &&
-                WindowNodeOperations.isExtensionPages(node as TreeNode<WindowData>)
-            ) {
-                extPages.push(node);
-            }
-            return true;
-        });
-        extPages.forEach((extPage) => {
-            extPage.remove();
-        });
+                if (node.children) {
+                    node.children = prepare(node.children);
+                }
+                return !(
+                    data?.nodeType === 'window' &&
+                    WindowNodeOperations.isExtensionPages(node as TreeNode<WindowData>)
+                );
+            });
+        const prepared = prepare(snapshot);
+        await this.tree.reload(prepared);
+        this.keyIndex.rebuild();
+        // During the merge every added node is registered, so lookups never need a full walk.
+        const find = (key: string) => this.keyIndex.peek(key);
         toMergeNodesData.forEach((nodeData) => {
-            let windowNode = this.tree.getNodeByKey(nodeData.key!);
+            let windowNode = find(nodeData.key!);
             if (windowNode) {
                 // windowNode在snapshot中存在
                 WindowNodeOperations.updatePartial(windowNode, {
@@ -200,25 +274,37 @@ export class FancyTabMasterTree {
                 const windowData = clone(nodeData);
                 windowData.children = [];
                 windowNode = this.tree.rootNode.addNode(windowData, 'child');
+                this.keyIndex.note(windowNode);
             }
             const tabDataList = NodeUtils.flatTabData(nodeData);
             tabDataList.forEach((tabData) => {
-                const tabNode = this.tree.getNodeByKey(`${tabData.key}`);
+                const tabNode = find(`${tabData.key}`);
                 if (!tabNode) {
-                    TabNodeOperations.add(this.tree, tabData, tabData.data.active);
+                    this.keyIndex.note(
+                        TabNodeOperations.add(this.tree, tabData, tabData.data.active, false, true),
+                    );
                     return;
                 }
                 if (tabNode.data.windowId !== tabData.data.windowId) {
                     NodeUtils.moveChildrenAsNextSiblings(tabNode);
-                    tabNode.moveTo(windowNode, 'child');
+                    tabNode.moveTo(windowNode!, 'child');
                 }
                 TabNodeOperations.updatePartial(tabNode, {
                     ...tabData.data,
                     closed: false,
                 });
             });
-            WindowNodeOperations.updateWindowStatus(windowNode);
+            WindowNodeOperations.updateWindowStatus(windowNode!);
         });
+        // Whatever is still closed keeps no live Chrome id as key, so tabs/windows opened later in
+        // this session can't be mistaken for an old closed node with the same id.
+        this.tree.visit((node) => {
+            const { nodeType, closed } = node.data;
+            if ((nodeType === 'tab' || nodeType === 'window') && closed && isChromeIdKey(node.key)) {
+                node.key = staleKey(node.key);
+            }
+        });
+        this.keyIndex.rebuild();
         return true;
     }
 
@@ -236,7 +322,8 @@ export class FancyTabMasterTree {
             if (!hasSnapshot) {
                 await this.tree.reload(nodes);
             }
-            setInterval(this.persist.bind(this), 1000);
+            TreeDirty.mark();
+            this.startAutoPersist();
         }
     }
 
@@ -246,19 +333,23 @@ export class FancyTabMasterTree {
         if (targetNode) return targetNode;
         const newNodeData = TabNodeOperations.createData(tab);
         log.debug('createNewTabByLevel', this.settings?.createNewTabByLevel);
-        return TabNodeOperations.add(
+        const createdNode = TabNodeOperations.add(
             this.tree,
             newNodeData,
             tab.active,
             this.settings?.createNewTabByLevel,
         );
+        this.keyIndex.note(createdNode);
+        return createdNode;
     }
 
     public createWindow(window: Windows.Window): FancytreeNode {
         // WindowNode存在则不再创建：UI Event会触发onCreate回调，需要流程是可重入的
         const targetNode = this.tree.getNodeByKey(`${window.id}`);
         if (targetNode) return targetNode;
-        return this.tree.getRootNode().addNode(WindowNodeOperations.createData(window));
+        const windowNode = this.tree.getRootNode().addNode(WindowNodeOperations.createData(window));
+        this.keyIndex.note(windowNode);
+        return windowNode;
     }
 
     public activeTab(windowId: number, tabId: number): void {
@@ -355,6 +446,12 @@ export class FancyTabMasterTree {
         this.activeTab(windowId, activeTab.id!);
         return true;
     }
+}
+
+function addClosedClass(node: Fancytree.NodeData) {
+    const classes = node.extraClasses ? node.extraClasses.split(' ').filter(Boolean) : [];
+    if (!classes.includes('closed')) classes.push('closed');
+    node.extraClasses = classes.join(' ');
 }
 
 function renderTitle(
