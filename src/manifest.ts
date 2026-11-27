@@ -23,7 +23,12 @@ const manifest: Manifest.WebExtensionManifest = {
         'favicon',
     ],
     content_security_policy: {
-        extension_pages: "script-src 'self' http://localhost; object-src 'self';",
+        // http://localhost is only needed by the dev server (react-devtools); keep it out of release builds.
+        // This file is evaluated in Node when manifest.json is generated, so read NODE_ENV from there.
+        extension_pages:
+            (globalThis as any).process?.env?.NODE_ENV === 'production'
+                ? "script-src 'self'; object-src 'self';"
+                : "script-src 'self' http://localhost; object-src 'self';",
     },
     web_accessible_resources: [
         {
